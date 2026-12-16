@@ -150,7 +150,11 @@ let P=(()=>{
 })();
 const KEY=()=>'vitd-data-'+P.active;
 const saveP=()=>rawSet(PKEY,JSON.stringify(P));
-const fresh=()=>({unit:'ng',weight:75,baseline:null,lo:40,hi:60,mg:400,doses:[],meas:[]});
+const fresh=()=>({unit:'ng',weight:75,baseline:null,lo:60,hi:80,mg:400,doses:[],meas:[]});
+const ZIEL=70;          // Standard-Zielwert (ng/ml)
+const FAKTOR=115;       // IE je kg und ng/ml: Mittelwert aus Enavie (190) und Literatur (40)
+/* Erhaltung: Mittelwert aus Enavie (Zielwert × kg) und Literatur-Faustregel (1000 IE je 10 kg) */
+const erhEnavie=(kg,tg)=>roundIU(kg*tg), erhLit=kg=>roundIU(kg*100), erhMittel=(kg,tg)=>roundIU((kg*tg+kg*100)/2);
 const ls={get:()=>rawGet(KEY()),set:v=>rawSet(KEY(),v)};
 function loadS(){ try{return Object.assign(fresh(),JSON.parse(ls.get()||'{}'))}catch{return fresh()} }
 let S=loadS();
@@ -292,7 +296,8 @@ function render(){
   const path=sim(B,k,M.V0,t0,tEnd);
   const Vtoday=path[clamp(t-t0,0,path.length-1)];
   const mid=(S.lo+S.hi)/2;
-  const lastChange=sortedD().length?d2n(sortedD()[sortedD().length-1].date):t0;
+  const pastD=sortedD().filter(d=>d2n(d.date)<=t), nextD=sortedD().find(d=>d2n(d.date)>t);
+  const lastChange=pastD.length?d2n(pastD[pastD.length-1].date):t0;
   const since=t-lastChange;
 
   /* Empfehlung */
@@ -336,7 +341,7 @@ function render(){
   <div class="grid stats">
     <div class="card stat"><div class="l">Letzter Messwert · ${fmtD(d2n(last.date))}</div><div class="v">${fv(toDisp(last.val))}<small>${uLabel()}</small></div>
       <div class="d">${delta!==null?`<span class="${delta>=0?'up':'dn'}">${delta>=0?'▲':'▼'} ${fv(toDisp(Math.abs(delta)))}</span> zur Messung davor`:'Erste Messung'}</div></div>
-    <div class="card stat"><div class="l">Aktuelle Dosis</div><div class="v">${dNow}<small>IE/Tag</small></div><div class="d">seit ${fmtD(lastChange)} · ${since} Tage</div></div>
+    <div class="card stat"><div class="l">Aktuelle Dosis</div><div class="v">${dNow}<small>IE/Tag</small></div><div class="d">seit ${fmtD(lastChange)} · ${since} Tage${nextD?`<br>ab ${fmtD(d2n(nextD.date))}: ${nextD.iu} IE/Tag`:''}</div></div>
     <div class="card stat"><div class="l">Prognose Gleichgewicht</div><div class="v">${fv(toDisp(Vss))}<small>${uLabel()}</small></div><div class="d"><span class="pill ${status(Vss)}">${lab[status(Vss)]}</span></div></div>
     <div class="card stat"><div class="l">Persönlicher Faktor</div><div class="v">${k.toFixed(1)}<small>ng/ml / 1000 IE</small></div><div class="d">${M.fitted?'aus deinen Messwerten berechnet':'Schätzung nach Gewicht – wird nach 2. Messung genauer'}</div></div>
   </div>
@@ -398,18 +403,18 @@ function onboardHTML(){
  verteilt auf die gewählten Tage. Erhaltung = aus dem persönlichen Modell (Ziel − Ausgangswert)/Faktor. */
 function getCalc(M){
   const c=S.calc||{}, last=M?M.m[M.m.length-1].val:null;
-  return {val:c.val??last??20, weight:c.weight??S.weight, target:c.target??(S.lo+S.hi)/2, days:c.days??10};
+  return {val:c.val??last??20, weight:c.weight??S.weight, target:c.target??ZIEL, days:c.days??((S.plan&&S.plan.weeks)?Math.max(1,Math.round(S.plan.weeks*7)):10)};
 }
 function calcResult(c,M){
-  const total=Math.max(0,c.target-c.val)*c.weight*40, perDay=total/c.days;
+  const total=Math.max(0,c.target-c.val)*c.weight*FAKTOR, perDay=total/c.days;
   const k=M?M.k:clamp(10*70/c.weight,4,18), B=M?M.B:c.val;
-  return {total,perDay,maint:roundIU(doseFor(B,k,c.target))};
+  return {total,perDay,maint:erhMittel(c.weight,c.target)};
 }
 function calcOut(c,M){
   const r=calcResult(c,M), f=x=>Math.round(x).toLocaleString('de-DE');
   const minDays=Math.ceil(r.total/10000);
   let h=`<div class="grid c3" style="margin-top:16px">
-    <div class="card stat"><div class="l">Aufbau gesamt</div><div class="v">${f(r.total)}<small>IE</small></div><div class="d">${c.target>c.val?`${(c.target-c.val).toFixed(1)} ng/ml × ${c.weight} kg × 40`:'Ziel bereits erreicht'}</div></div>
+    <div class="card stat"><div class="l">Aufbau gesamt</div><div class="v">${f(r.total)}<small>IE</small></div><div class="d">${c.target>c.val?`${(c.target-c.val).toFixed(1)} ng/ml × ${c.weight} kg × ${FAKTOR}`:'Ziel bereits erreicht'}</div></div>
     <div class="card stat"><div class="l">Aufbaudosis · ${c.days} Tage</div><div class="v">${f(r.perDay)}<small>IE/Tag</small></div><div class="d">danach Erhaltung</div></div>
     <div class="card stat"><div class="l">Erhaltungsdosis</div><div class="v">${f(r.maint)}<small>IE/Tag</small></div><div class="d">für Zielwert ${fv(toDisp(c.target))} ${uLabel()}</div></div></div>`;
   if(r.perDay>10000) h+=`<p style="color:var(--bad);font-size:13px;margin-top:10px">⚠️ Über 10.000 IE/Tag – Aufbauzeit auf mindestens ${minDays} Tage verlängern und mit Arzt abstimmen.</p>`;
@@ -441,7 +446,7 @@ function previewPlan(){ calcToPlan(); save(); $('#ch').scrollIntoView({behavior:
 function applyPlan(){ calcToPlan(); planApply(); }
 
 /* ============ Dosis-Plan: Start-Dosis bis Ziel → Erhaltung ============ */
-const maintDefault=()=>roundIU(S.weight*100);   // Faustregel: 1000 IE je 10 kg
+const maintDefault=()=>erhMittel(S.weight,(S.plan&&S.plan.target)??ZIEL);   // Mittelwert Enavie/Literatur
 const nextTestISO=()=>S.nextTest||n2d(today()+42);
 let PLAN=null;
 function planInit(){
@@ -452,7 +457,7 @@ function planInit(){
 }
 /* Plan auflösen: Dauer (fix oder "bis Ziel erreicht"), Erhaltung, Zielwert */
 function resolvePlan(M,t){
-  const p=planInit(), s=d2n(p.start), maint=p.maint??maintDefault(), tg=p.target??(S.lo+S.hi)/2;
+  const p=planInit(), s=d2n(p.start), maint=p.maint??maintDefault(), tg=p.target??ZIEL;
   let days=Math.max(1,Math.round(p.weeks*7)), reached=null;
   if(p.auto&&p.load>0){
     const ex={from:t,iu:n=>n<s?doseAt(n):p.load};
@@ -479,8 +484,9 @@ function planSet(key,v){
 }
 function planFormula(){
   const M=model(), p=planInit(), P=PLAN, last=M.m[M.m.length-1].val;
-  const total=Math.max(0,P.tg-last)*S.weight*40;   // 40 IE je kg und ng/ml
-  p.auto=false; p.weeks=+(10/7).toFixed(1); p.load=Math.round(total/10/250)*250; save();
+  const total=Math.max(0,P.tg-last)*S.weight*FAKTOR;   // Mittelwert Enavie/Literatur
+  const days=Math.max(1,P.days);                 // immer die aktuell eingestellte Dauer
+  p.auto=false; p.weeks=+(days/7).toFixed(2); p.load=Math.round(total/days/250)*250; p.target=P.tg; save();
 }
 function setNext(v){ if(v){S.nextTest=v; save();} }
 function planApply(){
@@ -503,10 +509,12 @@ function planFormHTML(M,t){
     <div><label>Start</label><input type="date" value="${p.start}" onchange="planSet('start',this.value)"></div></div>
     <div class="row"><div><label>Dauer (Wochen)</label><input type="number" step="0.5" min="0.5" value="${p.auto?(P.days/7).toFixed(1):p.weeks}" ${p.auto?'disabled':''} onchange="planSet('weeks',this.value)"></div>
     <div style="display:flex;align-items:flex-end"><label class="chk"><input type="checkbox" ${p.auto?'checked':''} onchange="planSet('auto',this.checked)"> bis Ziel erreicht</label></div></div>
-    <button class="lnk" onclick="planFormula()">Vorschlag nach Formel (10 Tage)</button></div>
+    <button class="lnk" onclick="planFormula()">Dosis vorschlagen für ${+(P.days/7).toFixed(1)} Wochen (eingestellte Dauer)</button>
+    <p class="hint" style="margin-top:6px">Formel: kg × (Ziel − Ist) × ${FAKTOR} IE (Mittel aus Enavie 190 und Literatur 40).</p></div>
   <div class="step"><div class="sh"><b>3</b>Erhaltungsdosis danach</div>
     <label>IE pro Tag</label><input type="number" step="250" min="0" value="${P.maint}" onchange="planSet('maint',this.value)">
-    <div class="chips"><button onclick="planSet('maint',${md})">Faustregel ${md}</button><button onclick="planSet('maint',${modelM})">Modell ${modelM}</button></div></div>
+    <div class="chips"><button onclick="planSet('maint',${md})">Mittelwert ${md}</button><button onclick="planSet('maint',${erhLit(S.weight)})">Literatur ${erhLit(S.weight)}</button><button onclick="planSet('maint',${erhEnavie(S.weight,P.tg)})">Enavie ${erhEnavie(S.weight,P.tg)}</button><button onclick="planSet('maint',${modelM})">Modell ${modelM}</button></div>
+    <p class="hint" style="margin-top:6px">Standard = Mittelwert aus Enavie (Zielwert × kg) und Literatur (1000 IE je 10 kg).</p></div>
   <div class="step"><div class="sh"><b>4</b>Magnesium täglich</div>
     <label>mg pro Tag (zusätzlich zur Vitamin-D-Dosis)</label><input type="number" step="50" min="0" value="${S.mg}" onchange="planSet('mg',this.value)">
     <p class="hint" style="margin-top:6px">Magnesium wird für die Aktivierung von Vitamin D gebraucht. Als Nahrungsergänzung gelten oft 250–350 mg/Tag als Obergrenze; 400 mg bei Nierenproblemen oder Medikamenten bitte mit Arzt klären.</p></div>
