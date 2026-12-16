@@ -73,6 +73,9 @@ td button:hover{color:var(--bad)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .actions .btn{margin:0;width:auto;padding:8px 14px;font-size:13px}
 .big{font-weight:700;color:var(--sun)}
+.row>*{min-width:0}input{min-width:0;max-width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:42px;text-align:left}
+.hint{font-size:12px;color:var(--mut);margin:-4px 0 4px}.hint b{color:var(--tx)}
 .hdr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .prof{width:auto;max-width:200px;padding:8px 12px;font-size:14px}
 .ib{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:15px}.ib:hover{color:var(--tx);border-color:var(--sun)}
@@ -320,7 +323,8 @@ function render(){
         <div class="row"><div><label>Datum</label><input type="date" name="date" value="${todayISO()}" required></div>
         <div><label>Wert (${uLabel()})</label><input type="number" step="any" name="val" required></div></div>
         <label>Notiz</label><input name="note" placeholder="optional"><button class="btn">Speichern</button></form></div>
-    <div class="card"><h2>Dosis ändern</h2>
+    <div class="card"><h2>Dosis protokollieren</h2>
+      <p class="hint">Trage hier ein, was du <b>tatsächlich</b> nimmst (ab welchem Datum). Das fließt in Verlauf, Modell und „Aktuelle Dosis“ ein. Die Zukunftsprognose kommt aus dem Plan, solange „Plan im Diagramm anzeigen“ aktiv ist.</p>
       <form onsubmit="addDose(this.date.value,+this.iu.value);return false">
         <div class="row"><div><label>Ab Datum</label><input type="date" name="date" value="${todayISO()}" required></div>
         <div><label>IE pro Tag</label><input type="number" name="iu" min="0" step="250" value="${dNow}" required></div></div>
