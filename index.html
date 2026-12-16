@@ -77,6 +77,9 @@ td button:hover{color:var(--bad)}
 .prof{width:auto;max-width:200px;padding:8px 12px;font-size:14px}
 .ib{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:15px}.ib:hover{color:var(--tx);border-color:var(--sun)}
 .cg{grid-template-columns:repeat(4,1fr)}
+.c3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:860px){.c3{grid-template-columns:1fr}.card{padding:16px}.stat .v{font-size:26px}.wrap{padding:20px 14px 50px}.hero{margin:16px auto}}
+@media(max-width:480px){.stats{grid-template-columns:1fr 1fr}.stat .v small{display:block;margin:0}.cg,.row{grid-template-columns:1fr 1fr}.hdr{width:100%}.prof{flex:1}}
 .main{grid-template-columns:minmax(290px,370px) 1fr;align-items:start;margin-bottom:14px}
 .side{position:sticky;top:14px}
 .step{padding:14px 0;border-bottom:1px solid var(--line)}.step:first-of-type{padding-top:0}
@@ -352,7 +355,7 @@ function calcResult(c,M){
 function calcOut(c,M){
   const r=calcResult(c,M), f=x=>Math.round(x).toLocaleString('de-DE');
   const minDays=Math.ceil(r.total/10000);
-  let h=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
+  let h=`<div class="grid c3" style="margin-top:16px">
     <div class="card stat"><div class="l">Aufbau gesamt</div><div class="v">${f(r.total)}<small>IE</small></div><div class="d">${c.target>c.val?`${(c.target-c.val).toFixed(1)} ng/ml × ${c.weight} kg × 40`:'Ziel bereits erreicht'}</div></div>
     <div class="card stat"><div class="l">Aufbaudosis · ${c.days} Tage</div><div class="v">${f(r.perDay)}<small>IE/Tag</small></div><div class="d">danach Erhaltung</div></div>
     <div class="card stat"><div class="l">Erhaltungsdosis</div><div class="v">${f(r.maint)}<small>IE/Tag</small></div><div class="d">für Zielwert ${fv(toDisp(c.target))} ${uLabel()}</div></div></div>`;
