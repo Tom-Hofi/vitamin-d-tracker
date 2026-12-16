@@ -389,7 +389,8 @@ function onboardHTML(){
     <div class="row"><div><label>Ziel von (${uLabel()})</label><input type="number" step="any" name="lo" value="${fv(toDisp(S.lo))}"></div>
     <div><label>Ziel bis</label><input type="number" step="any" name="hi" value="${fv(toDisp(S.hi))}"></div></div>
     <button class="btn">Prognose erstellen</button></form>
-    <div class="actions"><button class="btn ghost" onclick="demo()">Beispieldaten ansehen</button></div></div>`;
+    <div class="actions"><button class="btn ghost" onclick="document.getElementById('imp0').click()">Backup wiederherstellen</button><input type="file" id="imp0" accept=".json,application/json" hidden onchange="importJSON(this)"><button class="btn ghost" onclick="demo()">Beispieldaten ansehen</button></div>
+    <p class="hint" style="margin-top:10px">Neues Gerät oder neue Verknüpfung? Wähle hier deine Backup-Datei (Vitamin-D-Backup-….json) aus iCloud Drive/Dateien, dann sind alle Profile und Werte wieder da.</p></div>`;
 }
 
 /* ============ Aufbau- & Erhaltungsrechner ============
